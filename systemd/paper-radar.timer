@@ -1,0 +1,10 @@
+[Unit]
+Description=Paper Radar, every morning (arXiv announces 20:00 ET Sun-Thu)
+
+[Timer]
+OnCalendar=*-*-* 07:17
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

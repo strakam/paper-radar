@@ -1,0 +1,4 @@
+# Extra authors to boost in the ranking: one per line, a name or a Semantic Scholar author id.
+# First/last authors of the seed papers in config.toml (and anyone on 2+ seeds) are watched already.
+Keller Jordan
+Jianlin Su

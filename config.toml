@@ -1,0 +1,77 @@
+# Paper Radar configuration. Edit freely; criteria live in criteria.md.
+
+[artifact]
+url = "https://claude.ai/artifact/AViX9uqfmDnB4N4Q3nmnnY"
+
+[arxiv]
+categories = ["cs.LG", "cs.CL", "stat.ML", "math.OC", "cs.DC"]
+announce_types = ["new", "cross"]   # skip "replace" (new versions of old papers)
+
+[semantic_scholar]
+# New papers citing any of these are fetched daily. Titles are resolved to
+# S2 ids once (data/seeds.json); add a title (or "arXiv:<id>") and it is picked
+# up next run. Unauthenticated S2 is rate-limited; set S2_API_KEY to raise it.
+seeds = [
+  # delta rule / linear attention / recurrent
+  "Gated Delta Networks: Improving Mamba2 with Delta Rule",
+  "Parallelizing Linear Transformers with the Delta Rule over Sequence Length",
+  "Gated Linear Attention Transformers with Hardware-Efficient Training",
+  "Transformers are SSMs: Generalized Models and Efficient Algorithms Through Structured State Space Duality",
+  "DeltaProduct: Improving State-Tracking in Linear RNNs via Householder Products",
+  "RWKV-7 Goose with Expressive Dynamic State Evolution",
+  "arXiv:2510.26692",  # Kimi Linear (title match fails on S2)
+  "Log-Linear Attention",
+  "Titans: Learning to Memorize at Test Time",
+  "xLSTM: Extended Long Short-Term Memory",
+  # attention variants
+  "Gated Attention for Large Language Models: Non-linearity, Sparsity, and Attention-Sink-Free",
+  "Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention",
+  "Forgetting Transformer: Softmax Attention with a Forget Gate",
+  "PaTH Attention: Position Encoding via Accumulating Householder Transformations",
+  "Differential Transformer",
+  # optimizers
+  "Muon is Scalable for LLM Training",
+  "Dion: Distributed Orthonormalized Updates",
+  "Training Deep Learning Models with Norm-Constrained LMOs",
+  "SOAP: Improving and Stabilizing Shampoo using Adam",
+  # general training
+  "Tensor Programs V: Tuning Large Neural Networks via Zero-Shot Hyperparameter Transfer",
+  "nGPT: Normalized Transformer with Representation Learning on the Hypersphere",
+  "Straight to Zero: Why Linearly Decaying the Learning Rate to Zero Works Best for LLMs",
+]
+# First sighting of a seed: citations older than this are marked seen, not judged.
+baseline_days = 14
+
+[[feeds]]
+name = "Ahead of AI (Raschka)"
+url = "https://magazine.sebastianraschka.com/feed"
+kind = "post"
+
+[[feeds]]
+name = "kexue.fm (Jianlin Su)"
+url = "https://kexue.fm/feed"
+kind = "post"
+
+[[feeds]]
+name = "flash-linear-attention releases"
+url = "https://github.com/fla-org/flash-linear-attention/releases.atom"
+kind = "code"
+
+[[feeds]]
+name = "modded-nanogpt records"
+url = "https://github.com/KellerJordan/modded-nanogpt/commits/master.atom"
+kind = "code"
+title_filter = "(?i)record"
+
+[prefilter]
+max_judged = 200        # cap on papers sent to the judge per run
+min_similarity = 0.55   # prefilter score (mean cosine to 3 nearest prototypes, adjusted)
+
+[judge]
+model = "opus"
+batch_size = 20
+parallel = 3
+
+[digest]
+top_n = 10
+watch_boost = 8         # added to the score when an author is on the watchlist

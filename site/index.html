@@ -1,0 +1,366 @@
+<title>Paper Radar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+:root{
+  --ground:#F1F2EE; --surface:#FAFAF8; --ink:#15181C; --muted:#5A6067; --faint:#8A9097;
+  --rule:#D8DBD3; --accent:#0B6E69; --accent-ink:#FFFFFF; --star:#B7791F;
+  --up:#0B6E69; --down:#B4471F;
+  --t-linear:#2F64C8; --t-optim:#B4471F; --t-kern:#6550C8; --t-attn:#0A8064; --t-arch:#86680C; --t-train:#A03670;
+  --chip-mix:88%;
+  --serif:"Source Serif 4", Georgia, "Times New Roman", serif;
+  --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ground:#0F1214; --surface:#161A1D; --ink:#E6E9EB; --muted:#9BA2A9; --faint:#6E757C;
+    --rule:#2A3034; --accent:#4FC0B6; --accent-ink:#0F1214; --star:#E0A54A;
+    --up:#4FC0B6; --down:#E08158;
+    --t-linear:#7FA6F0; --t-optim:#E58D66; --t-kern:#A796F0; --t-attn:#56C9A6; --t-arch:#D4B455; --t-train:#E07EB0;
+    --chip-mix:80%; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0F1214; --surface:#161A1D; --ink:#E6E9EB; --muted:#9BA2A9; --faint:#6E757C;
+  --rule:#2A3034; --accent:#4FC0B6; --accent-ink:#0F1214; --star:#E0A54A;
+  --up:#4FC0B6; --down:#E08158;
+  --t-linear:#7FA6F0; --t-optim:#E58D66; --t-kern:#A796F0; --t-attn:#56C9A6; --t-arch:#D4B455; --t-train:#E07EB0;
+  --chip-mix:80%; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--ground); color:var(--ink); font:15px/1.55 var(--sans); padding-inline:16px; padding-block:0 64px}
+.wrap{max-width:880px; margin:0 auto}
+a{color:inherit}
+button{font:inherit; color:inherit}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:3px}
+
+/* top bar */
+.bar{position:sticky; top:env(safe-area-inset-top,0px); z-index:5; background:var(--ground);
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding-block:14px 12px; border-bottom:1px solid var(--rule)}
+.mark{font:500 13px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; display:flex; align-items:center; gap:8px; margin-right:auto}
+.mark svg{width:18px; height:18px}
+.tabs{display:flex; gap:2px; background:var(--surface); border:1px solid var(--rule); border-radius:8px; padding:2px}
+.tabs button{border:0; background:none; padding:5px 12px; border-radius:6px; cursor:pointer; font-size:13px; color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--ink); color:var(--ground)}
+.nav{display:flex; align-items:center; gap:4px}
+.nav button{border:1px solid var(--rule); background:var(--surface); width:30px; height:30px; border-radius:6px; cursor:pointer; display:grid; place-items:center}
+.nav button:disabled{opacity:.35; cursor:default}
+.nav select{font:13px var(--mono); color:var(--ink); background:var(--surface); border:1px solid var(--rule); border-radius:6px; height:30px; padding:0 6px; max-width:52vw}
+
+/* day header */
+.dayhead{padding-block:28px 6px}
+.dayhead h1{font:400 clamp(26px,5vw,36px)/1.15 var(--serif); margin:0; text-wrap:balance}
+.dayhead h1 em{font-style:italic; color:var(--muted)}
+.funnel{font:13px var(--mono); color:var(--muted); margin-top:8px; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; font-variant-numeric:tabular-nums}
+.funnel b{color:var(--ink); font-weight:500}
+.funnel .arr{color:var(--faint)}
+.note{font-size:13px; color:var(--muted); margin-top:6px}
+
+h2.sec{font:500 12px/1 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:30px 0 4px; display:flex; align-items:center; gap:10px}
+h2.sec::after{content:""; flex:1; height:1px; background:var(--rule)}
+
+/* ranked entries */
+ol.top{list-style:none; margin:0; padding:0}
+.entry{display:grid; grid-template-columns:44px 1fr; gap:0 12px; padding:18px 0; border-bottom:1px solid var(--rule)}
+.rank{font:500 22px/1.2 var(--mono); color:var(--faint); font-variant-numeric:tabular-nums; padding-top:2px}
+.entry h3{font:600 19px/1.3 var(--serif); margin:0; text-wrap:balance}
+.entry h3 a{text-decoration:none}
+.entry h3 a:hover{text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px}
+.meta{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:7px; font-size:12.5px; color:var(--muted)}
+.src{font-family:var(--mono); font-size:12px}
+.chip{font:500 11.5px/1 var(--mono); padding:4px 7px; border-radius:4px;
+  color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent)}
+.score{display:inline-flex; align-items:center; gap:6px; font:500 12px var(--mono); color:var(--ink); font-variant-numeric:tabular-nums}
+.score i{display:block; width:46px; height:4px; border-radius:2px; background:var(--rule); position:relative; overflow:hidden}
+.score i::after{content:""; position:absolute; inset:0 auto 0 0; width:var(--w); background:var(--accent)}
+.why{margin:9px 0 0; max-width:68ch}
+.authors{margin-top:7px; font-size:13px; color:var(--muted); max-width:72ch}
+.authors .a{white-space:nowrap}
+.authors sup{font:10.5px var(--mono); color:var(--faint); margin-left:1px}
+.authors .w{color:var(--ink); font-weight:500}
+.authors .w::before{content:"★ "; color:var(--star)}
+.insts{display:flex; align-items:flex-start; gap:6px; margin-top:4px; font-size:12.5px; color:var(--muted); max-width:72ch}
+.insts svg{flex:none; width:13px; height:13px; margin-top:3px; color:var(--faint)}
+.row-actions{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px}
+details.more{font-size:13.5px}
+details.more summary{cursor:pointer; color:var(--muted); font-size:13px; list-style:none; display:inline-flex; align-items:center; gap:5px}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"▸"; font-size:10px; transition:transform .15s}
+details.more[open] summary::before{transform:rotate(90deg)}
+details.more .body{margin-top:8px; padding:12px 14px; background:var(--surface); border:1px solid var(--rule); border-radius:8px; max-width:72ch}
+details.more blockquote{margin:0 0 10px; padding-left:10px; border-left:2px solid var(--accent); font:italic 14px/1.5 var(--serif)}
+details.more .scale{font:12px var(--mono); color:var(--muted); margin-top:8px}
+details.more p{margin:0}
+.votes{margin-left:auto; display:flex; gap:6px}
+.vote{display:inline-flex; align-items:center; gap:5px; border:1px solid var(--rule); background:var(--surface); border-radius:6px; padding:4px 9px; cursor:pointer; font-size:12.5px; color:var(--muted)}
+.vote svg{width:14px; height:14px}
+.vote[aria-pressed="true"].up{border-color:var(--up); color:var(--up); background:color-mix(in srgb, var(--up) 12%, var(--surface))}
+.vote[aria-pressed="true"].down{border-color:var(--down); color:var(--down); background:color-mix(in srgb, var(--down) 12%, var(--surface))}
+.vote:disabled{opacity:.5; cursor:default}
+
+/* the rest */
+.rest-ctrl{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px}
+.toggle{border:1px solid var(--ink); background:var(--ink); color:var(--ground); border-radius:6px; padding:7px 14px; cursor:pointer; font-size:13.5px; font-weight:500}
+.filters{display:flex; flex-wrap:wrap; gap:6px}
+.filters button{border:1px solid var(--rule); background:var(--surface); border-radius:999px; padding:4px 10px; font:12px var(--mono); cursor:pointer; color:var(--muted)}
+.filters button[aria-pressed="true"]{border-color:var(--ink); color:var(--ink)}
+ul.rest{list-style:none; padding:0; margin:8px 0 0}
+ul.rest .entry{grid-template-columns:44px 1fr; padding:13px 0}
+ul.rest .rank{font-size:14px; padding-top:3px}
+ul.rest h3{font-size:16.5px}
+ul.rest .why{font-size:14px}
+
+.empty{padding:48px 0; color:var(--muted); max-width:56ch}
+.empty h2{font:400 24px/1.3 var(--serif); color:var(--ink); margin:0 0 8px}
+.status{font:12px var(--mono); color:var(--muted); margin-top:10px}
+.kind{font:500 11px/1 var(--mono); text-transform:uppercase; letter-spacing:.06em; padding:3px 6px; border:1px solid var(--rule); border-radius:4px}
+@media (max-width:560px){
+  .entry{grid-template-columns:30px 1fr; gap:0 8px}
+  .rank{font-size:17px}
+  .votes{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="bar">
+    <div class="mark" aria-label="Paper Radar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5" opacity=".55"/><path d="M12 12 L19 6" stroke-linecap="round"/><circle cx="16.4" cy="8.4" r="1.4" fill="currentColor" stroke="none"/>
+      </svg>
+      Paper Radar
+    </div>
+    <div class="tabs" role="tablist">
+      <button id="tab-day" role="tab" aria-selected="true">Digest</button>
+      <button id="tab-saved" role="tab" aria-selected="false">Saved</button>
+    </div>
+    <div class="nav" id="nav">
+      <button id="prev" aria-label="Previous day"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <select id="daysel" aria-label="Choose a day"></select>
+      <button id="next" aria-label="Next day"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </header>
+  <main id="main">
+    <div class="empty"><h2>Loading the digest…</h2><p>Connecting to the radar's database.</p></div>
+  </main>
+</div>
+
+<script>
+const TAGS = {"linear-attn":["linear attn","--t-linear"], optimizer:["optimizer","--t-optim"], kernels:["kernels","--t-kern"],
+  attention:["attention","--t-attn"], architecture:["architecture","--t-arch"], training:["training","--t-train"]};
+const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 11v9H4v-9h3zm0 0l4-8c1.5 0 2.5 1 2.5 2.5V9h5a2 2 0 012 2.3l-1.2 7A2 2 0 0117.3 20H7"/></svg>';
+const INST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>';
+const DOWN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 13V4H4v9h3zm0 0l4 8c1.5 0 2.5-1 2.5-2.5V15h5a2 2 0 002-2.3l-1.2-7A2 2 0 0017.3 4H7"/></svg>';
+
+const S = {db:null, days:[], day:null, doc:null, votes:{}, tab:"day", showRest:false, tag:null, readonly:false,
+  unsubDay:null, dayLoaded:false, indexLoaded:false, failed:null, open:new Set()};
+const $ = s => document.querySelector(s);
+const el = (tag, attrs={}, ...kids) => { const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) { if (v == null) continue;
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); }
+  for (const k of kids) if (k != null) e.append(k); return e; };
+const safeUrl = u => (typeof u === "string" && u.startsWith("https://")) ? u : null;
+const fmtDay = id => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(id || ""); if (!m) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3]));
+  return {wd: d.toLocaleDateString("en-GB",{weekday:"long", timeZone:"UTC"}), dm: d.toLocaleDateString("en-GB",{day:"numeric", month:"long", year:"numeric", timeZone:"UTC"}),
+          short: d.toLocaleDateString("en-GB",{weekday:"short", day:"numeric", month:"short", timeZone:"UTC"})}; };
+const dayName = d => d.label || (fmtDay(d.id)?.short ?? d.id);
+const n = x => (x == null ? "–" : Number(x).toLocaleString("en-GB"));
+
+function hashDay(){ const h = location.hash.slice(1); return h.startsWith("d-") ? h.slice(2) : null; }
+
+function render(){
+  const main = $("#main"); main.replaceChildren();
+  $("#tab-day").setAttribute("aria-selected", S.tab === "day");
+  $("#tab-saved").setAttribute("aria-selected", S.tab === "saved");
+  $("#nav").hidden = S.tab !== "day" || S.days.length === 0;
+  if (S.failed) { main.append(el("div",{class:"empty"}, el("h2",{text:"The digest can't be reached"}), el("p",{text:S.failed}))); return; }
+  if (S.tab === "saved") return renderSaved(main);
+  renderNav();
+  if (!S.indexLoaded) { main.append(el("div",{class:"empty"}, el("h2",{text:"Loading the digest…"}), el("p",{text:"Connecting to the radar's database."}))); return; }
+  if (!S.days.length) { main.append(el("div",{class:"empty"}, el("h2",{text:"No digest yet"}),
+    el("p",{text:"The daily run writes each morning's papers here. Nothing has been written so far."}))); return; }
+  const d = S.doc;
+  if (!d) { main.append(el("div",{class:"empty"}, el("p",{text: S.dayLoaded ? "This day has no saved digest." : "Loading this day…"}))); return; }
+  renderDay(main, d);
+}
+
+function renderNav(){
+  const sel = $("#daysel"); const cur = S.day;
+  if (sel.options.length !== S.days.length || [...sel.options].some((o,i)=>o.value!==S.days[i].id)) {
+    sel.replaceChildren(...S.days.map(d => el("option",{value:d.id, text:`${dayName(d)} · ${d.kept ?? 0} kept`})));
+  }
+  sel.value = cur || "";
+  const i = S.days.findIndex(d => d.id === cur);
+  $("#prev").disabled = i < 0 || i >= S.days.length - 1;
+  $("#next").disabled = i <= 0;
+}
+
+function renderDay(main, d){
+  const f = fmtDay(d.id);
+  const h1 = d.label ? el("h1",{text:d.label}) : el("h1",{}, el("em",{text:f.wd + ", "}), f.dm);
+  const c = d.counts || {};
+  const funnel = el("div",{class:"funnel"},
+    el("span",{}, el("b",{text:n(c.fetched)}), " fetched"), el("span",{class:"arr",text:"→"}),
+    el("span",{}, el("b",{text:n(c.screened)}), " judged"), el("span",{class:"arr",text:"→"}),
+    el("span",{}, el("b",{text:n(c.kept)}), " kept"));
+  const head = el("section",{class:"dayhead"}, h1, funnel);
+  if (d.generated_at) head.append(el("div",{class:"note",text:`Generated ${d.generated_at.replace("T"," ")}`}));
+  if (d.truncated) head.append(el("div",{class:"note",text:`Showing the best ${(d.items||[]).length} of ${n(c.kept)} kept; the rest were cut to fit.`}));
+  main.append(head);
+  const items = d.items || [], topN = d.top_n || 10;
+  const top = items.slice(0, topN), rest = items.slice(topN);
+  if (!items.length) { main.append(el("div",{class:"empty"}, el("p",{text:"Nothing passed the criteria on this day."}))); return; }
+  main.append(el("h2",{class:"sec",text:`Top ${top.length}`}));
+  const ol = el("ol",{class:"top"}); top.forEach((it,i)=>ol.append(entry(it, i+1, d.id, true))); main.append(ol);
+  if (!rest.length) return;
+  main.append(el("h2",{class:"sec",text:`Other kept papers · ${rest.length}`}));
+  const ctrl = el("div",{class:"rest-ctrl"},
+    el("button",{class:"toggle", "aria-expanded":S.showRest, onclick:()=>{S.showRest=!S.showRest; render();}, text:S.showRest?`Hide the other ${rest.length}`:`Show the other ${rest.length}`}));
+  if (S.showRest) {
+    const present = Object.keys(TAGS).filter(t => rest.some(it => (it.tags||[]).includes(t)));
+    const fl = el("div",{class:"filters"}, el("button",{"aria-pressed":S.tag===null, onclick:()=>{S.tag=null; render();}, text:"all"}),
+      ...present.map(t => el("button",{"aria-pressed":S.tag===t, onclick:()=>{S.tag=S.tag===t?null:t; render();}, text:TAGS[t][0]})));
+    ctrl.append(fl);
+  }
+  main.append(ctrl);
+  if (S.showRest) {
+    const ul = el("ul",{class:"rest"});
+    rest.forEach((it,i)=>{ if (!S.tag || (it.tags||[]).includes(S.tag)) ul.append(entry(it, topN+i+1, d.id, false)); });
+    main.append(ul);
+  }
+}
+
+function entry(it, rank, dayId, full){
+  const li = el("li",{class:"entry"});
+  li.append(el("div",{class:"rank",text:String(rank)}));
+  const body = el("div");
+  const url = safeUrl(it.url);
+  body.append(el("h3",{}, url ? el("a",{href:url, target:"_blank", rel:"noopener", text:it.title}) : document.createTextNode(it.title)));
+  const meta = el("div",{class:"meta"});
+  if (it.kind && it.kind !== "paper") meta.append(el("span",{class:"kind",text:it.kind}));
+  meta.append(el("span",{class:"src",text:it.source || ""}));
+  for (const t of it.tags || []) if (TAGS[t]) { const c = el("span",{class:"chip",text:TAGS[t][0]}); c.style.setProperty("--c", `var(${TAGS[t][1]})`); meta.append(c); }
+  const sc = el("span",{class:"score", title:"Judge score (0–100)"}, el("i"), String(it.score ?? ""));
+  sc.firstChild.style.setProperty("--w", `${Math.max(0,Math.min(100,it.score||0))}%`); meta.append(sc);
+  body.append(meta);
+  if (it.why) body.append(el("p",{class:"why",text:it.why}));
+  const au = it.authors || [];
+  if (au.length) {
+    const line = el("div",{class:"authors"});
+    const shown = full ? au : au.slice(0,4);
+    shown.forEach((a,i)=>{ const s = el("span",{class:"a" + (a.w ? " w" : ""), title: a.aff || null}, a.n || ""); if (a.h != null) s.append(el("sup",{text:"h" + a.h}));
+      line.append(s); if (i < shown.length-1) line.append(", "); });
+    const more = (it.n_authors || au.length) - shown.length; if (more > 0) line.append(` +${more}`);
+    body.append(line);
+  }
+  const insts = it.insts || [];
+  if (insts.length) {
+    const row = el("div",{class:"insts", title:"Institutions, in author order"});
+    row.innerHTML = INST;
+    row.append(el("span",{text:(full ? insts : insts.slice(0,3)).join(" · ") + (!full && insts.length > 3 ? ` +${insts.length-3}` : "")}));
+    body.append(row);
+  }
+  const actions = el("div",{class:"row-actions"});
+  const det = el("details",{class:"more"}, el("summary",{text:"Abstract & evidence"}));
+  const inner = el("div",{class:"body"});
+  if (it.evidence) inner.append(el("blockquote",{text:`“${it.evidence}”`}));
+  if (it.abstract) inner.append(el("p",{text:it.abstract}));
+  if (it.scale && it.scale !== "n/a") inner.append(el("div",{class:"scale",text:`Scale tested: ${it.scale}`}));
+  if (it.published) inner.append(el("div",{class:"scale",text:`Published ${it.published}`}));
+  det.append(inner); actions.append(det);
+  det.open = S.open.has(it.id);
+  det.addEventListener("toggle", () => { if (det.open) S.open.add(it.id); else S.open.delete(it.id); });
+  actions.append(votes(it, dayId));
+  body.append(actions);
+  li.append(body); return li;
+}
+
+function votes(it, dayId){
+  const cur = S.votes[it.id]?.v || 0;
+  const mk = (v, cls, icon, label) => { const b = el("button",{class:"vote " + cls, "aria-pressed": cur === v, disabled: S.readonly || !S.db ? "" : null,
+      title: v > 0 ? "Useful: more like this" : "Not for me: fewer like this", onclick:()=>vote(it, dayId, cur === v ? 0 : v)});
+    b.innerHTML = icon; b.append(label); return b; };
+  return el("div",{class:"votes"}, mk(1,"up",UP,"Useful"), mk(-1,"down",DOWN,"Not for me"));
+}
+
+const writing = new Set();
+async function vote(it, dayId, v){
+  if (!S.db || writing.has(it.id)) return;
+  writing.add(it.id);
+  const prev = S.votes[it.id];
+  S.votes = {...S.votes}; if (v) S.votes[it.id] = {v, title:it.title, url:it.url, day:dayId, tags:it.tags||[]}; else delete S.votes[it.id];
+  render();
+  try {
+    const ref = S.db.doc("votes/" + it.id);
+    if (v) await ref.set({v, title:it.title, url:safeUrl(it.url), day:dayId, tags:it.tags||[], source:it.source||"", at:new Date().toISOString()});
+    else await ref.delete();
+  } catch (e) {
+    S.votes = {...S.votes}; if (prev) S.votes[it.id] = prev; else delete S.votes[it.id];
+    if (e && e.code === "invalid_argument") S.readonly = true;
+    render();
+  } finally { writing.delete(it.id); }
+}
+
+function renderSaved(main){
+  const saved = Object.entries(S.votes).filter(([,v]) => v.v > 0).sort((a,b) => (b[1].at||"").localeCompare(a[1].at||""));
+  main.append(el("section",{class:"dayhead"}, el("h1",{text:"Saved papers"}),
+    el("div",{class:"funnel"}, el("span",{}, el("b",{text:String(saved.length)}), " marked useful"))));
+  if (!saved.length) { main.append(el("div",{class:"empty"}, el("p",{text:"Mark a paper “Useful” and it collects here. The judge also learns from these marks on the next run."}))); return; }
+  const ul = el("ul",{class:"rest"});
+  saved.forEach(([id, v], i) => {
+    const li = el("li",{class:"entry"}, el("div",{class:"rank",text:String(i+1)}));
+    const url = safeUrl(v.url);
+    const b = el("div", {}, el("h3",{}, url ? el("a",{href:url, target:"_blank", rel:"noopener", text:v.title}) : document.createTextNode(v.title||id)));
+    const meta = el("div",{class:"meta"}, el("span",{class:"src",text: v.day ? (fmtDay(v.day)?.short || v.day) : ""}));
+    for (const t of v.tags || []) if (TAGS[t]) { const c = el("span",{class:"chip",text:TAGS[t][0]}); c.style.setProperty("--c", `var(${TAGS[t][1]})`); meta.append(c); }
+    if (v.day) meta.append(el("a",{href:"#d-" + v.day, onclick:(e)=>{e.preventDefault(); S.tab="day"; selectDay(v.day);}, text:"open day"}));
+    b.append(meta); li.append(b); ul.append(li);
+  });
+  main.append(ul);
+}
+
+function selectDay(id){
+  if (!id || !S.db) return;
+  if (S.day === id && S.unsubDay) { render(); return; }
+  S.day = id; S.doc = null; S.dayLoaded = false; S.showRest = false; S.tag = null;
+  try { history.replaceState(null, "", "#d-" + id); } catch {}
+  if (S.unsubDay) S.unsubDay();
+  const t = setTimeout(()=>{ if (!S.dayLoaded) { S.dayLoaded = true; render(); } }, 10000);
+  S.unsubDay = S.db.doc("days/" + id).onSnapshot(snap => {
+    if (snap.metadata.fromCache && !snap.exists) return;
+    clearTimeout(t); S.dayLoaded = true; S.doc = snap.exists ? snap.data() : null; render();
+  }, () => { clearTimeout(t); S.dayLoaded = true; render(); });
+  render();
+}
+
+$("#daysel").addEventListener("change", e => selectDay(e.target.value));
+$("#prev").addEventListener("click", () => { const i = S.days.findIndex(d=>d.id===S.day); if (i >= 0 && i < S.days.length-1) selectDay(S.days[i+1].id); });
+$("#next").addEventListener("click", () => { const i = S.days.findIndex(d=>d.id===S.day); if (i > 0) selectDay(S.days[i-1].id); });
+$("#tab-day").addEventListener("click", () => { S.tab = "day"; render(); });
+$("#tab-saved").addEventListener("click", () => { S.tab = "saved"; render(); });
+
+(async () => {
+  const db = await window.claude?.use?.("db").catch(() => null);
+  if (!db) { S.failed = "Open this page on claude.ai while signed in; the digest lives in the artifact's database."; render(); return; }
+  S.db = db;
+  const t = setTimeout(()=>{ if (!S.indexLoaded) { S.failed = "The database hasn't answered yet. Check your connection; the page keeps trying."; render(); } }, 10000);
+  db.doc("meta/index").onSnapshot(snap => {
+    if (snap.metadata.fromCache && !snap.exists) return;
+    clearTimeout(t); S.failed = null; S.indexLoaded = true;
+    const days = (snap.exists ? snap.data().days : null) || [];
+    // dated days newest first, labelled collections (e.g. conference backfills) after them
+    S.days = [...days].sort((a,b) => (!!a.label - !!b.label) || b.id.localeCompare(a.id));
+    const want = hashDay();
+    if (!S.day || !S.days.some(d => d.id === S.day)) selectDay(S.days.some(d=>d.id===want) ? want : S.days[0]?.id);
+    render();
+  }, e => { clearTimeout(t); S.failed = "The database refused the request (" + (e?.code || "error") + ")."; render(); });
+  db.collection("votes").limit(1000).onSnapshot(qs => {
+    const m = {}; for (const d of qs.docs) m[d.id] = d.data(); S.votes = m; render();
+  }, () => {});
+})();
+render();
+</script>
