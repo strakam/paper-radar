@@ -5,10 +5,25 @@
 """
 import argparse
 import json
+import time
 from datetime import date, timedelta
 
 from . import authors, judge, prefilter, publish, sources
-from .common import config, db, log, norm_title
+from .common import config, db, http, log, norm_title
+
+
+def wait_for_network(timeout=600):
+    """The timer can fire the moment the laptop wakes, before Wi-Fi is back."""
+    t0 = time.time()
+    while True:
+        try:
+            http("https://rss.arxiv.org/", retries=1, timeout=15)
+            return
+        except Exception as ex:
+            if time.time() - t0 > timeout:
+                raise RuntimeError(f"no network after {timeout}s: {ex}")
+            log("waiting for network...")
+            time.sleep(20)
 
 
 def add_items(con, its, today, cutoff=None):
@@ -85,6 +100,7 @@ def main():
     args = ap.parse_args()
     cfg, con, today = config(), db(), args.day
 
+    wait_for_network()
     seeds = fetch(con, cfg, today)
 
     pending = [row_item(r) for r in con.execute("select * from items where status='new'")]

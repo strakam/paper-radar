@@ -20,9 +20,21 @@ def _strip_html(s):
     return re.sub(r"\s+", " ", html.unescape(s)).strip()
 
 
-def arxiv_rss(categories, announce_types):
+def arxiv_rss(categories, announce_types, tries=3):
+    """The feed holds only the latest announcement (Mon-Fri mornings in Europe),
+    so an empty weekday feed is a failed fetch, not a quiet day: retry, then raise."""
     url = "https://rss.arxiv.org/rss/" + "+".join(categories)
-    feed = feedparser.parse(url)
+    for attempt in range(tries):
+        feed = feedparser.parse(url, agent="paper-radar/0.1")
+        ok = feed.get("status") == 200 and not (feed.bozo and not feed.entries)
+        if ok and (feed.entries or datetime.now().weekday() >= 5):
+            break
+        log(f"arxiv rss: attempt {attempt + 1} got status={feed.get('status')} "
+            f"entries={len(feed.entries)} {feed.get('bozo_exception', '')}")
+        if attempt < tries - 1:
+            time.sleep(60)
+    else:
+        raise RuntimeError("arXiv feed unreachable or empty on a weekday; today's batch would be lost")
     log(f"arxiv rss: {len(feed.entries)} entries")
     for e in feed.entries:
         if e.get("arxiv_announce_type") not in announce_types:

@@ -42,8 +42,8 @@ def _paper_authors(items):
         chunk = with_arxiv[k:k + 400]
         try:
             rows = http_json(f"{S2}/paper/batch?fields=authors", data={"ids": [f"ARXIV:{i['arxiv_id']}" for i in chunk]})
-        except Exception as ex:
-            log(f"author paper batch failed: {ex}")
+        except Exception as ex:  # S2 answers 400 when it knows none of the ids yet
+            log(f"author lookup: S2 has none of {len(chunk)} papers yet ({ex}); retried on later runs")
             continue
         for it, p in zip(chunk, rows):
             if p and p.get("authors"):
