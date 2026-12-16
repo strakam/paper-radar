@@ -26,9 +26,12 @@ def wait_for_network(timeout=600):
             time.sleep(20)
 
 
-def add_items(con, its, today, cutoff=None):
+def add_items(con, its, today, cutoff=None, by_published=False):
+    """Insert unseen items. `by_published` files them under their own date
+    (arXiv's announcement day) instead of the day this run happened."""
     new = []
     for it in its:
+        day = (it.get("published") or today) if by_published else today
         if cutoff and (it.get("published") or "9999") < cutoff:
             status = "baseline"
         else:
@@ -40,7 +43,7 @@ def add_items(con, its, today, cutoff=None):
                     "first_seen,status) values(?,?,?,?,?,?,?,?,?,?,?,?)",
                     (it["id"], it["kind"], it["source"], it["title"], it.get("abstract"),
                      json.dumps(it.get("authors") or [], ensure_ascii=False), it.get("url"),
-                     it.get("published"), it.get("arxiv_id"), tkey, today, status))
+                     it.get("published"), it.get("arxiv_id"), tkey, day, status))
         if status == "new":
             new.append(it)
     con.commit()
@@ -55,7 +58,8 @@ def row_item(r):
 
 def fetch(con, cfg, today):
     n = 0
-    n += len(add_items(con, sources.arxiv_rss(cfg["arxiv"]["categories"], cfg["arxiv"]["announce_types"]), today))
+    n += len(add_items(con, sources.arxiv_rss(cfg["arxiv"]["categories"], cfg["arxiv"]["announce_types"]), today,
+                       by_published=True))
     seeds = sources.resolve_seeds(cfg["semantic_scholar"]["seeds"])
     known = lambda key: con.execute("select 1 from items where id=? or arxiv_id=?", (key, key)).fetchone()
     cites, baseline = sources.s2_citations(seeds, known, cfg["semantic_scholar"]["baseline_days"])
@@ -120,18 +124,20 @@ def main():
         con.execute("insert or replace into judgments values(?,?,?,?,?,?,?,?,?,?)",
                     (iid, today, j["verdict"], j["score"], json.dumps(j["tags"]), j["why"], j["evidence"],
                      j["scale"], jc["model"], ch))
-        # first_seen=today so leftovers from a failed earlier run land in today's digest
-        con.execute("update items set status='judged', first_seen=? where id=?", (today, iid))
+        con.execute("update items set status='judged' where id=?", (iid,))
     con.commit()
 
-    # today's doc, plus the last 3 days again if a kept paper still lacks authors or institutions
-    days = [today] + [r[0] for r in con.execute(
+    # every day that got newly judged items (a missed run's leftovers keep their own
+    # day), plus the last 3 days again if a kept paper still lacks authors or institutions
+    judged_days = {r[0] for r in con.execute(
+        f"select distinct first_seen from items where id in ({','.join('?' * len(res))})", list(res))} if res else set()
+    days = sorted(judged_days | {today}, reverse=True) + [r[0] for r in con.execute(
         "select distinct i.first_seen from items i join judgments j on j.item_id=i.id "
         "left join author_info a on a.item_id=i.id left join inst_info n on n.item_id=i.id "
         "where j.verdict='keep' and (a.item_id is null or (i.arxiv_id is not null and "
         "(n.item_id is null or n.source!='openalex'))) "
         "and i.first_seen<? and i.first_seen>=? and i.kind='paper'",
-        (today, (date.fromisoformat(today) - timedelta(days=3)).isoformat()))]
+        (today, (date.fromisoformat(today) - timedelta(days=3)).isoformat())) if r[0] not in judged_days]
     docs = []
     for day in days:
         doc = day_doc(con, cfg, day, seeds)
